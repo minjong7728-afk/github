@@ -41,6 +41,35 @@ let completed = false;
 let saved = false;
 let history = [];
 let selectedFilter = "전체";
+let activeTab = "write";
+const draftKey = "haruGoalDraft";
+const historyKey = "haruGoalHistory";
+const draftNotice = document.querySelector("#draftNotice");
+const resetDraft = document.querySelector("#resetDraft");
+let restoring = false;
+function persistDraft() {
+  if (restoring || !started || saved) return;
+  resetDraft.classList.remove("hidden");
+  try {
+    sessionStorage.setItem(draftKey, JSON.stringify({
+      goal: goalInput.value, type: goalType.value, useTime: useTime.checked,
+      time: goalTime.value, tab: activeTab, completed
+    }));
+    draftNotice.textContent = "작성 중인 내용은 이 탭에서 새로고침해도 유지됩니다.";
+  } catch (error) {
+    draftNotice.textContent = "임시 저장에 실패했습니다. 새로고침하면 내용이 사라질 수 있습니다.";
+  }
+}
+function clearDraft() {
+  try { sessionStorage.removeItem(draftKey); draftNotice.textContent = ""; }
+  catch (error) { draftNotice.textContent = "임시값 삭제에 실패했습니다. 브라우저 저장 설정을 확인해주세요."; }
+  resetDraft.classList.add("hidden");
+}
+function storeHistory(items) {
+  try { sessionStorage.setItem(historyKey, JSON.stringify(items)); return true; }
+  catch (error) { return false; }
+}
+
 
 // 10주차: 메뉴 이동, 현재 위치 및 모바일 메뉴
 const menuToggle = document.querySelector("#menuToggle");
@@ -103,6 +132,7 @@ filterButtons.forEach((button) => button.addEventListener("click", () => {
 
 // 탭 열기
 function openTab(tabName) {
+  activeTab = tabName;
   tabButtons.forEach(function (button) {
     const selected = button.dataset.tab === tabName;
     button.classList.toggle("active", selected);
@@ -115,6 +145,7 @@ function openTab(tabName) {
     content.classList.toggle("active", selected);
     content.hidden = !selected;
   });
+  persistDraft();
 }
 
 // 입력값이 모두 정상인지 확인
@@ -182,16 +213,21 @@ startButton.addEventListener("click", function () {
   flowNotice.textContent = "";
 
   goalInput.focus();
+  persistDraft();
 });
 
 // input 이벤트
 goalInput.addEventListener("input", function () {
+  completed = false; saved = false;
   validateForm();
+  persistDraft();
 });
 
 // change 이벤트
 goalType.addEventListener("change", function () {
+  completed = false; saved = false;
   validateForm();
+  persistDraft();
 });
 
 // 목표 시간 선택
@@ -199,9 +235,12 @@ useTime.addEventListener("change", function () {
   timeArea.classList.toggle("hidden", !useTime.checked);
   goalTime.disabled = !useTime.checked;
   if (!useTime.checked) goalTime.value = "";
+  completed = false; saved = false;
   validateForm();
+  persistDraft();
 });
-goalTime.addEventListener("change", validateForm);
+goalTime.addEventListener("input", () => { completed = false; saved = false; validateForm(); persistDraft(); });
+goalTime.addEventListener("change", () => { completed = false; saved = false; validateForm(); persistDraft(); });
 
 // 목표 작성 폼 제출
 let submitting = false;
@@ -225,9 +264,10 @@ goalForm.addEventListener("submit", function (event) {
   // 브라우저 저장 공간 사용이 막히면 입력값을 유지하고 재시도 안내
   try {
     sessionStorage.setItem("haruGoalDraft", JSON.stringify({
-      goal: goalInput.value.trim(), type: goalType.value,
-      time: useTime.checked ? goalTime.value : ""
+      goal: goalInput.value, type: goalType.value, useTime: useTime.checked,
+      time: useTime.checked ? goalTime.value : "", tab: "check", completed: false
     }));
+    completed = false; saved = false;
     updateConfirm();
     flowNotice.textContent = "";
     submitMessage.textContent = "목표가 등록되었습니다.";
@@ -244,6 +284,8 @@ goalForm.addEventListener("submit", function (event) {
 
 // 이전 단계
 backButton.addEventListener("click", function () {
+  if (saved) { restartGoal(); return; }
+  completed = false;
   openTab("write");
 
   startStep.classList.add("hidden");
@@ -257,6 +299,7 @@ backButton.addEventListener("click", function () {
 
 // 3단계 → 완료
 completeButton.addEventListener("click", function () {
+  if (saved || !isFormValid()) return;
   completed = true;
   saved = false;
   saveButton.disabled = false;
@@ -309,7 +352,9 @@ function showHistory() {
     deleteButton.textContent = "삭제";
     deleteButton.setAttribute("aria-label", `${item.goal} 기록 삭제`);
     deleteButton.addEventListener("click", function () {
-      history = history.filter((savedItem) => savedItem.id !== item.id);
+      const nextHistory = history.filter((savedItem) => savedItem.id !== item.id);
+      if (!storeHistory(nextHistory)) { historyMessage.textContent = "삭제에 실패했습니다. 다시 시도해주세요."; return; }
+      history = nextHistory;
       const removedIndex = filteredHistory.indexOf(item);
       showHistory();
       const remainingButtons = historyList.querySelectorAll(".history-item button");
@@ -334,21 +379,25 @@ saveButton.addEventListener("click", function () {
     return;
   }
 
-  history.push({
+  const item = {
     id: Date.now(),
     goal: goalInput.value.trim(),
     type: goalType.value,
     time: useTime.checked ? goalTime.value : "",
-  });
+  };
+  const nextHistory = [...history, item];
+  if (!storeHistory(nextHistory)) { saveMessage.textContent = "저장에 실패했습니다. 작성 내용은 유지됩니다."; return; }
+  history = nextHistory;
 
   saved = true;
+  clearDraft();
   saveButton.disabled = true;
   saveMessage.textContent = "목표를 저장했습니다. 아래 나의 목표 기록에서 확인할 수 있습니다.";
   showHistory();
 });
 
 // 다시 시작
-restartButton.addEventListener("click", function () {
+function restartGoal() {
   // 입력값 초기화
   goalInput.value = "";
   goalType.value = "";
@@ -359,7 +408,7 @@ restartButton.addEventListener("click", function () {
   timeMessage.textContent = "";
   submitMessage.textContent = "";
   submitMessage.className = "info";
-  try { sessionStorage.removeItem("haruGoalDraft"); } catch (error) {}
+  clearDraft();
 
   // 상태 초기화
   started = false;
@@ -400,13 +449,17 @@ restartButton.addEventListener("click", function () {
   inputStep.classList.add("hidden");
 
   openTab("write");
+  [goalInput, goalType, goalTime].forEach(el => el.setAttribute("aria-invalid", "false"));
   startButton.focus();
-});
+}
+restartButton.addEventListener("click", restartGoal);
+resetDraft.addEventListener("click", restartGoal);
 
 // 탭 클릭
 tabButtons.forEach(function (button) {
   button.addEventListener("click", function () {
     const target = button.dataset.tab;
+    if (saved && target !== "progress") { restartGoal(); return; }
 
     // 목표 작성은 언제든 이동 가능
     if (target === "write") {
@@ -456,7 +509,45 @@ tabButtons.forEach(function (button) {
   });
 });
 
-// 처음 목록 표시
+// 13주차: 같은 탭에서 작성 상태 복구
+function restoreDraft() {
+  restoring = true;
+  try {
+    const records = JSON.parse(sessionStorage.getItem(historyKey) || "[]");
+    if (Array.isArray(records)) history = records;
+    const draft = JSON.parse(sessionStorage.getItem(draftKey) || "null");
+    if (!draft || typeof draft.goal !== "string") return;
+    started = true;
+    goalInput.value = draft.goal.slice(0, 30);
+    goalType.value = draft.type || "";
+    useTime.checked = draft.useTime === true || (draft.useTime === undefined && !!draft.time);
+    goalTime.value = useTime.checked ? (draft.time || "") : "";
+    goalTime.disabled = !useTime.checked;
+    timeArea.classList.toggle("hidden", !useTime.checked);
+    startStep.classList.add("hidden");
+    inputStep.classList.remove("hidden");
+    resetDraft.classList.remove("hidden");
+    validateForm();
+    completed = draft.completed === true && isFormValid();
+    if (isFormValid()) updateConfirm();
+    if (completed) {
+      completeGoal.textContent = `완료한 목표 : ${goalInput.value.trim()}`;
+      completeType.textContent = `목표 종류 : ${goalType.value}`;
+      completeTime.textContent = confirmTime.textContent;
+      completeMessage.textContent = "오늘의 목표를 완료했습니다!";
+    }
+    const tab = draft.tab === "progress" && completed ? "progress" :
+      draft.tab === "check" && isFormValid() ? "check" : "write";
+    openTab(tab);
+    draftNotice.textContent = "작성 중이던 목표를 복구했습니다. 이어서 진행해주세요.";
+    flowNotice.textContent = tab === "progress" ? "아직 저장하지 않은 목표입니다." : "";
+    flowNotice.className = "info";
+    requestAnimationFrame(() => document.querySelector("#record").scrollIntoView());
+  } catch (error) {
+    draftNotice.textContent = "작성 상태를 복구하지 못했습니다. 새 목표를 작성해주세요.";
+  } finally { restoring = false; }
+}
+restoreDraft();
 showHistory();
 
 // 11주차: 이메일 입력 형식 확인 (네트워크 전송·저장 없음)
