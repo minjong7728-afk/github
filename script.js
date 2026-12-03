@@ -18,6 +18,7 @@ const backButton = document.querySelector("#backButton");
 const completeButton = document.querySelector("#completeButton");
 const restartButton = document.querySelector("#restartButton");
 const saveButton = document.querySelector("#saveButton");
+const savedHistoryLink = document.querySelector("#savedHistoryLink");
 const saveMessage = document.querySelector("#saveMessage");
 const historyMessage = document.querySelector("#historyMessage");
 const historyList = document.querySelector("#historyList");
@@ -301,6 +302,7 @@ backButton.addEventListener("click", function () {
 completeButton.addEventListener("click", function () {
   if (saved || !isFormValid()) return;
   completed = true;
+  savedHistoryLink.hidden = true;
   saved = false;
   saveButton.disabled = false;
   saveMessage.textContent = "";
@@ -392,12 +394,14 @@ saveButton.addEventListener("click", function () {
   saved = true;
   clearDraft();
   saveButton.disabled = true;
+  savedHistoryLink.hidden = false;
   saveMessage.textContent = "목표를 저장했습니다. 아래 나의 목표 기록에서 확인할 수 있습니다.";
   showHistory();
 });
 
 // 다시 시작
 function restartGoal() {
+  savedHistoryLink.hidden = true;
   // 입력값 초기화
   goalInput.value = "";
   goalType.value = "";
@@ -453,7 +457,9 @@ function restartGoal() {
   startButton.focus();
 }
 restartButton.addEventListener("click", restartGoal);
-resetDraft.addEventListener("click", restartGoal);
+resetDraft.addEventListener("click", function () {
+  if (window.confirm("작성 중인 목표를 지우고 처음부터 다시 시작할까요?")) restartGoal();
+});
 
 // 탭 클릭
 tabButtons.forEach(function (button) {

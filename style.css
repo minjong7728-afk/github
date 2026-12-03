@@ -624,3 +624,11 @@ input[aria-invalid="true"],select[aria-invalid="true"] { border:2px solid #a1191
     width: 100%;
   }
 }
+
+/* 14주차: 주요 기능 바로가기 및 좁은 화면 조작 개선 */
+.quick-link { display:inline-block; padding:10px 15px; background:#315c3b; color:white; border-radius:5px; font-weight:bold; text-decoration:underline; margin:8px 0 12px; }
+.quick-link[hidden] { display:none; }
+.quick-link:hover { background:#23442c; }
+#resetDraft { background:white; color:#315c3b; border:1px solid #315c3b; margin-bottom:12px; }
+#resetDraft:hover { background:#e8f1ea; }
+@media (max-width:768px) { .quick-link { display:block; text-align:center; min-height:44px; } .goal-tabs button,.history-filters button { min-height:44px; } }
