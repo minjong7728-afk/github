@@ -388,7 +388,7 @@ saveButton.addEventListener("click", function () {
     time: useTime.checked ? goalTime.value : "",
   };
   const nextHistory = [...history, item];
-  if (!storeHistory(nextHistory)) { saveMessage.textContent = "저장에 실패했습니다. 작성 내용은 유지됩니다."; return; }
+  if (!storeHistory(nextHistory)) { saveMessage.textContent = "저장에 실패했습니다. 작성 내용은 유지됩니다. 저장 버튼을 다시 눌러주세요."; return; }
   history = nextHistory;
 
   saved = true;
@@ -396,7 +396,9 @@ saveButton.addEventListener("click", function () {
   saveButton.disabled = true;
   savedHistoryLink.hidden = false;
   saveMessage.textContent = "목표를 저장했습니다. 아래 나의 목표 기록에서 확인할 수 있습니다.";
+  selectedFilter = "전체";
   showHistory();
+  savedHistoryLink.focus();
 });
 
 // 다시 시작
@@ -456,7 +458,9 @@ function restartGoal() {
   [goalInput, goalType, goalTime].forEach(el => el.setAttribute("aria-invalid", "false"));
   startButton.focus();
 }
-restartButton.addEventListener("click", restartGoal);
+restartButton.addEventListener("click", function () {
+  if (saved || window.confirm("아직 저장하지 않은 목표입니다. 새 목표를 시작할까요?")) restartGoal();
+});
 resetDraft.addEventListener("click", function () {
   if (window.confirm("작성 중인 목표를 지우고 처음부터 다시 시작할까요?")) restartGoal();
 });
@@ -595,6 +599,7 @@ tabButtons.forEach(function (button, index) {
     }
 
     event.preventDefault();
+    tabButtons.forEach((tab, i) => { tab.tabIndex = i === nextIndex ? 0 : -1; });
     tabButtons[nextIndex].focus();
   });
 });

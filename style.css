@@ -632,3 +632,10 @@ input[aria-invalid="true"],select[aria-invalid="true"] { border:2px solid #a1191
 #resetDraft { background:white; color:#315c3b; border:1px solid #315c3b; margin-bottom:12px; }
 #resetDraft:hover { background:#e8f1ea; }
 @media (max-width:768px) { .quick-link { display:block; text-align:center; min-height:44px; } .goal-tabs button,.history-filters button { min-height:44px; } }
+
+/* 기말: 좁은 화면의 입력 및 조작 편의 */
+@media (max-width: 768px) {
+  button, select, input:not([type="checkbox"]) { min-height:44px; }
+  .check-label { min-height:44px; }
+  .flow-box, .confirm-box { overflow-wrap:anywhere; }
+}
